@@ -10,6 +10,7 @@ import { incrementPurchasePriceOnBuy } from "@/lib/inventory-cost-sync";
 import { ensureUniqueImportKey } from "@/lib/transaction-import-key";
 import { resolveDisplayIdAsync } from "@/lib/transaction-code-data";
 import { toIsoDateString, parseApiDate } from "@/lib/date-format";
+import { quantityDeltaForType } from "@/lib/inventory-quantity";
 
 type TransactionInput = z.infer<typeof transactionSchema>;
 
@@ -17,20 +18,6 @@ export type CreatedTransaction = {
   id: string;
   displayId: string;
 };
-
-function quantityDeltaForType(type: string, qty: number) {
-  switch (type) {
-    case "buy":
-      return qty;
-    case "sell":
-    case "gift":
-      return -qty;
-    case "trade":
-      return 0;
-    default:
-      return qty;
-  }
-}
 
 export async function createTransaction(
   workspaceId: string,

@@ -3,6 +3,7 @@ import { revalidateWorkspaceDataTags } from "@/lib/cache-revalidate";
 import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { recalcInventoryPurchasePrice } from "@/lib/inventory-cost-sync";
+import { quantityDeltaForType } from "@/lib/inventory-quantity";
 
 export async function GET(
   _request: Request,
@@ -49,13 +50,10 @@ export async function DELETE(
     await prisma.$transaction(async (tx) => {
       for (const line of transaction.lines) {
         if (!line.inventoryItemId) continue;
-        const reverse =
-          transaction.transactionType === "buy"
-            ? -Number(line.quantity)
-            : transaction.transactionType === "sell" ||
-                transaction.transactionType === "gift"
-              ? Number(line.quantity)
-              : 0;
+        const reverse = -quantityDeltaForType(
+          transaction.transactionType,
+          Number(line.quantity)
+        );
         if (reverse !== 0) {
           const item = await tx.inventoryItem.findUniqueOrThrow({
             where: { id: line.inventoryItemId },

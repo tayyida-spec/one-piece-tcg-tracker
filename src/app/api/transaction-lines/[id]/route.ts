@@ -6,6 +6,8 @@ import { transactionLineEditSchema } from "@/lib/validations";
 import { ensureUniqueImportKey } from "@/lib/transaction-import-key";
 import { resolveDisplayIdAsync } from "@/lib/transaction-code-data";
 import { recalcInventoryPurchasePrice } from "@/lib/inventory-cost-sync";
+import { applyQuantityDelta } from "@/lib/inventory-service";
+import { inventoryDeltasForLineEdit, quantityDeltaForType } from "@/lib/inventory-quantity";
 import { parseApiDate, toIsoDateString } from "@/lib/date-format";
 
 export async function PATCH(
@@ -24,7 +26,7 @@ export async function PATCH(
 
     const existing = await prisma.transactionLine.findFirst({
       where: { id, transaction: { workspaceId } },
-      include: { transaction: true },
+      include: { transaction: { include: { lines: true } } },
     });
 
     if (!existing) {
@@ -56,36 +58,65 @@ export async function PATCH(
       existing.transactionId
     );
 
-    const line = await prisma.transactionLine.update({
-      where: { id },
-      data: {
-        itemType,
-        cardName: data.cardName,
-        cardId: data.cardId,
-        series: data.series ?? "",
-        rarity: data.rarity ?? "",
-        quantity: data.quantity,
-        unitPrice: data.unitPrice,
-        smartpacFee: data.smartpacFee ?? null,
-        owner: data.owner ?? null,
-        reimbursement: data.reimbursement ?? null,
-        platform: data.platform ?? null,
-        notes: data.notes ?? null,
-        transaction: {
-          update: {
-            displayId,
-            importKey,
-            transactionType: data.transactionType,
-            date: parseApiDate(isoDate),
-          },
-        },
-      },
-      include: { transaction: true },
+    const oldType = existing.transaction.transactionType;
+    const newType = data.transactionType;
+    const oldQty = Number(existing.quantity);
+    const newQty = Number(data.quantity);
+    const stockDeltas = inventoryDeltasForLineEdit({
+      lines: existing.transaction.lines.map((line) => ({
+        id: line.id,
+        inventoryItemId: line.inventoryItemId,
+        quantity: Number(line.quantity),
+      })),
+      editedLineId: existing.id,
+      editedInventoryItemId: existing.inventoryItemId,
+      oldType,
+      newType,
+      oldQty,
+      newQty,
     });
 
-    if (existing.inventoryItemId) {
-      await recalcInventoryPurchasePrice(existing.inventoryItemId);
-    }
+    const line = await prisma.$transaction(async (tx) => {
+      const updated = await tx.transactionLine.update({
+        where: { id },
+        data: {
+          itemType,
+          cardName: data.cardName,
+          cardId: data.cardId,
+          series: data.series ?? "",
+          rarity: data.rarity ?? "",
+          quantity: data.quantity,
+          unitPrice: data.unitPrice,
+          smartpacFee: data.smartpacFee ?? null,
+          owner: data.owner ?? null,
+          reimbursement: data.reimbursement ?? null,
+          platform: data.platform ?? null,
+          notes: data.notes ?? null,
+          transaction: {
+            update: {
+              displayId,
+              importKey,
+              transactionType: data.transactionType,
+              date: parseApiDate(isoDate),
+            },
+          },
+        },
+        include: { transaction: true },
+      });
+
+      for (const change of stockDeltas) {
+        await applyQuantityDelta(change.inventoryItemId, change.delta, tx);
+      }
+
+      const priceIds = new Set<string>();
+      if (existing.inventoryItemId) priceIds.add(existing.inventoryItemId);
+      for (const change of stockDeltas) priceIds.add(change.inventoryItemId);
+      for (const inventoryItemId of priceIds) {
+        await recalcInventoryPurchasePrice(inventoryItemId, tx);
+      }
+
+      return updated;
+    });
 
     revalidateWorkspaceDataTags(workspaceId);
     return NextResponse.json(line);
@@ -113,16 +144,28 @@ export async function DELETE(
     }
 
     const inventoryItemId = existing.inventoryItemId;
+    const restore = inventoryItemId
+      ? -quantityDeltaForType(existing.transaction.transactionType, Number(existing.quantity))
+      : 0;
 
-    await prisma.transactionLine.delete({ where: { id } });
+    await prisma.$transaction(async (tx) => {
+      if (inventoryItemId && restore !== 0) {
+        await applyQuantityDelta(inventoryItemId, restore, tx);
+      }
 
-    if (existing.transaction.lines.length <= 1) {
-      await prisma.transaction.delete({ where: { id: existing.transactionId } });
-    }
+      await tx.transactionLine.delete({ where: { id } });
 
-    if (inventoryItemId) {
-      await recalcInventoryPurchasePrice(inventoryItemId);
-    }
+      const remaining = await tx.transactionLine.count({
+        where: { transactionId: existing.transactionId },
+      });
+      if (remaining === 0) {
+        await tx.transaction.delete({ where: { id: existing.transactionId } });
+      }
+
+      if (inventoryItemId) {
+        await recalcInventoryPurchasePrice(inventoryItemId, tx);
+      }
+    });
 
     revalidateWorkspaceDataTags(workspaceId);
     return NextResponse.json({ ok: true });
