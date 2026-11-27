@@ -11,6 +11,9 @@ const OLD_DISPLAY_ID = "BC007";
 const NEW_DISPLAY_ID = "TXN003";
 const BUY_DATE = new Date("2026-08-23T00:00:00.000Z");
 const BATCH_LABEL = "OP17 Aug 2026";
+const OP17_CASE_QTY = 2;
+const OP17_CASE_TOTAL = 4100;
+const OP17_CASE_UNIT = OP17_CASE_TOTAL / OP17_CASE_QTY;
 
 function remapImportKey(importKey) {
   if (importKey.startsWith(`${OLD_DISPLAY_ID}|`)) {
@@ -84,11 +87,11 @@ async function main() {
           workspaceId: workspace.id,
           displayId: NEW_DISPLAY_ID,
           importKey: buyImportKey,
-          batchLabel: OP17_BATCH_LABEL,
+          batchLabel: BATCH_LABEL,
           transactionType: "buy",
           date: BUY_DATE,
           currency: "SGD",
-          notes: "2 cases OP17 — price TBD",
+          notes: `2 cases OP17 — S$${OP17_CASE_TOTAL} total`,
         },
       });
 
@@ -100,26 +103,28 @@ async function main() {
           cardName: "OP-17 Case",
           cardId: "OP17",
           series: "OP17",
-          quantity: 2,
-          unitPrice: 0,
-          notes: "Price TBD",
+          quantity: OP17_CASE_QTY,
+          unitPrice: OP17_CASE_UNIT,
+          notes: `S$${OP17_CASE_TOTAL} total / ${OP17_CASE_QTY} cases`,
         },
       });
 
-      const nextQty = Number(sealedItem.quantity) + 2;
+      const nextQty = Number(sealedItem.quantity) + OP17_CASE_QTY;
       await tx.inventoryItem.update({
         where: { id: sealedItem.id },
         data: {
           quantity: nextQty,
           status: "in_stock",
-          purchasePrice: 0,
+          purchasePrice: OP17_CASE_UNIT,
         },
       });
     });
 
-    console.log("Created TXN003 buy: 2× OP-17 Case on 2026-08-23 (price TBD)");
+    console.log(
+      `Created TXN003 buy: ${OP17_CASE_QTY}× OP-17 Case on 2026-08-23 (S$${OP17_CASE_TOTAL} total / S$${OP17_CASE_UNIT} unit)`,
+    );
   } else {
-    console.log("TXN003 buy already exists — skipped");
+    console.log("TXN003 buy already exists — skipped (run update-case-purchase-costs.mjs to set prices)");
   }
 
   const cleared = await prisma.inventoryItem.updateMany({

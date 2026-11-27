@@ -261,10 +261,10 @@ async function createBuy(tx, workspaceId, opts) {
     const lineCost = row.quantity * row.unitPrice;
     total += lineCost;
 
-    const prevPurchase = item.purchasePrice != null ? Number(item.purchasePrice) : 0;
+    // purchasePrice is average unit cost (matches inventory-cost-sync), not cumulative total.
     await tx.inventoryItem.update({
       where: { id: item.id },
-      data: { purchasePrice: prevPurchase + lineCost },
+      data: { purchasePrice: row.unitPrice },
     });
 
     await tx.transactionLine.create({
@@ -362,21 +362,21 @@ async function main() {
       report.buys.push({ ...slabBuy, label: "OP05 G5 AA PSA9 slab" });
       console.log(`Buy ${SLAB_BUY_ID}: OP05 G5 AA PSA9 slab S$${slabBuy.total.toFixed(2)}`);
 
-      // 3. EB05 case buy → TXN004
+      // 3. EB05 case buy → TXN004 (ripped)
       const eb05Buy = await createBuy(tx, workspace.id, {
         displayId: EB05_BUY_ID,
         batchLabel: "EB05 case",
-        notes: `${SEED_TAG} — jas low`,
+        notes: `${SEED_TAG} — jas low; we ripped EB05`,
         lines: [
           line("EB-05 Case", "EB05", 1150, 1, {
             itemType: "sealed",
             series: "EB05",
-            notes: "jas low",
+            notes: "jas low; ripped EB05",
           }),
         ],
       });
-      report.buys.push({ ...eb05Buy, label: "EB05 case (jas low)" });
-      console.log(`Buy ${EB05_BUY_ID}: EB05 case S$${eb05Buy.total.toFixed(2)} (notes: jas low)`);
+      report.buys.push({ ...eb05Buy, label: "EB05 case (jas low; ripped)" });
+      console.log(`Buy ${EB05_BUY_ID}: EB05 case S$${eb05Buy.total.toFixed(2)} (ripped; jas low)`);
 
       // 4–8. Sells under TXN003 (OP17 case-break convention)
       let sellSuffix = 1;
