@@ -1,5 +1,5 @@
 /**
- * Seed 27 Nov 2026 financial entries: Buyee capital, slab/case buys, and sells.
+ * Seed 27 Nov 2026 financial entries: Buyee sponsor revenue, slab/case buys, and sells.
  * Idempotent: removes prior rows tagged seed-nov-entries, then re-inserts.
  * Usage: node scripts/seed-nov-entries.mjs
  */
@@ -13,7 +13,9 @@ const OP17 = { displayId: "TXN003", batchLabel: "OP17 Aug 2026", series: "OP17" 
 
 /** Next free codes at time of writing (max BC=10, max TXN=3). */
 const SLAB_BUY_ID = "BC011";
+const BUYEE_SELL_ID = "BC012";
 const EB05_BUY_ID = "TXN004";
+const BUYEE_AMOUNT = 325;
 
 function dateUtc(y, m, d) {
   return new Date(Date.UTC(y, m - 1, d));
@@ -221,11 +223,18 @@ async function reversePriorSeed(tx, workspaceId) {
     await tx.transaction.deleteMany({ where: { id: { in: seededTxns.map((t) => t.id) } } });
   }
 
+  // Clean up legacy Buyee capital row(s) from earlier seed versions
   const seededCapital = await tx.capitalContribution.deleteMany({
-    where: { workspaceId, notes: { contains: SEED_TAG } },
+    where: {
+      workspaceId,
+      OR: [
+        { notes: { contains: SEED_TAG } },
+        { contributor: "Buyee", notes: { contains: "Buyee marketing sponsor" } },
+      ],
+    },
   });
   if (seededCapital.count) {
-    console.log(`Removed ${seededCapital.count} prior capital contribution(s)...`);
+    console.log(`Removed ${seededCapital.count} prior Buyee capital contribution(s)...`);
   }
 }
 
@@ -286,7 +295,7 @@ async function main() {
 
   const report = {
     date: ENTRY_DATE.toISOString().slice(0, 10),
-    capital: null,
+    buyee: null,
     buys: [],
     sells: [],
   };
@@ -295,23 +304,44 @@ async function main() {
     async (tx) => {
       await reversePriorSeed(tx, workspace.id);
 
-      // 1. Buyee marketing sponsor → capital contribution
-      const capital = await tx.capitalContribution.create({
+      // 1. Buyee marketing sponsor → sell/revenue (not capital).
+      // P/L remaining capital uses sell revenue; transaction log only lists buy/sell.
+      // No inventory link — pure cash income.
+      const buyeeImportKey = buildImportKey(BUYEE_SELL_ID, ENTRY_DATE, "sell");
+      const buyeeTxn = await tx.transaction.create({
         data: {
           workspaceId: workspace.id,
+          displayId: BUYEE_SELL_ID,
+          importKey: buyeeImportKey,
+          batchLabel: null,
+          transactionType: "sell",
           date: ENTRY_DATE,
-          amount: 325,
-          contributor: "Buyee",
+          currency: "SGD",
           notes: `${SEED_TAG} — Buyee marketing sponsor`,
         },
       });
-      report.capital = {
-        id: capital.id,
-        amount: 325,
-        contributor: "Buyee",
-        notes: capital.notes,
+      await tx.transactionLine.create({
+        data: {
+          transactionId: buyeeTxn.id,
+          inventoryItemId: null,
+          itemType: "merchandise",
+          cardName: "Buyee marketing sponsor",
+          cardId: "BUYEE-SPONSOR",
+          series: "",
+          rarity: "",
+          variant: "",
+          quantity: 1,
+          unitPrice: BUYEE_AMOUNT,
+          notes: "Buyee marketing sponsor",
+        },
+      });
+      report.buyee = {
+        id: buyeeTxn.id,
+        displayId: BUYEE_SELL_ID,
+        amount: BUYEE_AMOUNT,
+        transactionType: "sell",
       };
-      console.log(`Capital: Buyee marketing sponsor +S$325.00`);
+      console.log(`Sell ${BUYEE_SELL_ID}: Buyee marketing sponsor +S$${BUYEE_AMOUNT.toFixed(2)}`);
 
       // 2. OP05 G5 AA PSA9 slab buy → BC011
       // Variant "PSA9" keeps identity distinct from existing raw Gear 5 AA (BC004).
@@ -424,9 +454,11 @@ async function main() {
   const sellGrand = report.sells.reduce((s, x) => s + x.total, 0);
   const buyGrand = report.buys.reduce((s, x) => s + x.total, 0);
   console.log(`\nDate used: ${report.date}`);
-  console.log(`Capital +S$325.00 | Buys S$${buyGrand.toFixed(2)} | Sells S$${sellGrand.toFixed(2)}`);
-  console.log("Expected sells: S$1014.00 (888+65+38+5+18)");
-  console.log(`Sell difference: S$${(sellGrand - 1014).toFixed(2)}`);
+  console.log(
+    `Buyee revenue +S$${BUYEE_AMOUNT.toFixed(2)} (${BUYEE_SELL_ID}) | Buys S$${buyGrand.toFixed(2)} | Card sells S$${sellGrand.toFixed(2)}`
+  );
+  console.log("Expected card sells: S$1014.00 (888+65+38+5+18)");
+  console.log(`Card sell difference: S$${(sellGrand - 1014).toFixed(2)}`);
 }
 
 main()
