@@ -15,7 +15,8 @@ const EXPENSES = [
   { expenseCode: "EXP003", category: "Miscellaneous", itemName: "ACRA Business Entity Registration", vendor: "Bizfile", date: "2026-03-03", amount: 100.0, paymentMethod: "Personal Card", owner: "Caleb", reimbursement: "Yes", notes: null },
   { expenseCode: "EXP004", category: "Card Supplies", itemName: "Card Sleeves", vendor: "Shopee", date: "2026-03-06", amount: 16.72, paymentMethod: null, owner: "Tim", reimbursement: "Yes", notes: "Used for janks" },
   { expenseCode: "EXP005", category: "Shipping & Packaging", itemName: "Smartpac", vendor: "Shopee", date: "2026-03-06", amount: 64.5, paymentMethod: null, owner: "Ben", reimbursement: "Yes", notes: null },
-  { expenseCode: "EXP006", category: "Stock / Pre-order", itemName: "OP17 Cases Pre-order", vendor: null, date: "2026-04-01", amount: 1080.0, paymentMethod: null, owner: null, reimbursement: "No", notes: "Business expense spent on OP17 cases pre-order" },
+  // Pre-order was fully refunded; amount kept at 0 so P&L does not count it (API forbids negative expenses).
+  { expenseCode: "EXP006", category: "Stock / Pre-order", itemName: "OP17 Cases Pre-order", vendor: null, date: "2026-04-01", amount: 0.0, paymentMethod: null, owner: null, reimbursement: "No", notes: "OP17 cases pre-order S$1,080 (6 cases) — REFUNDED in full. Original expense removed from books." },
 ];
 
 async function main() {
