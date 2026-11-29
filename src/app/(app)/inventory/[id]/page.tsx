@@ -13,15 +13,43 @@ export default async function EditInventoryPage({
 
   const item = await prisma.inventoryItem.findFirst({
     where: { id, workspaceId },
+    include: {
+      transactionLines: {
+        where: {
+          transaction: {
+            displayId: { startsWith: "BC", mode: "insensitive" },
+          },
+        },
+        select: {
+          transaction: { select: { displayId: true, transactionType: true } },
+        },
+      },
+    },
   });
 
   if (!item) notFound();
+
+  const bcBuys = item.transactionLines.filter(
+    (l) => l.transaction.transactionType.toLowerCase() === "buy"
+  );
+  const bcPool = bcBuys.length ? bcBuys : item.transactionLines;
+  const bcTag = [...new Set(bcPool.map((l) => l.transaction.displayId))]
+    .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
+    .join(", ");
 
   return (
     <div className="space-y-4">
       <h2 className="font-display text-2xl font-semibold tracking-wide text-foreground">
         Edit inventory
       </h2>
+      {bcTag ? (
+        <p className="text-sm text-muted-foreground">
+          Dashboard BC tag:{" "}
+          <span className="font-medium tabular-nums text-foreground">{bcTag}</span>
+          {" — "}
+          market price edits here sync to the BC dashboard.
+        </p>
+      ) : null}
       <InventoryForm
         initial={{
           id: item.id,

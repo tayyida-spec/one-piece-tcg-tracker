@@ -22,7 +22,7 @@ export default function InventoryPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <PageHeading
           title="Inventory"
-          description="Live stock list — new sealed cases show immediately; use “Log as transaction” when adding a case if you want it on the Transaction Log"
+          description="Live stock list synced with Dashboard BC tags — edit market price here to update BC unrealized P/L"
         />
         <div className="flex flex-wrap gap-2">
           <ExportExcelButton />

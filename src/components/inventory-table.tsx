@@ -13,6 +13,8 @@ function displayInventoryType(itemType: string) {
 
 export type InventoryRow = {
   id: string;
+  /** BC transaction id(s) linked to this item — same tags as Dashboard BC table */
+  bcTag: string | null;
   itemType: string;
   cardName: string;
   cardId: string;
@@ -41,6 +43,17 @@ function statusClassName(status: string) {
 }
 
 const columns: TableColumn<InventoryRow>[] = [
+  {
+    header: "BC",
+    accessor: (r) => r.bcTag ?? "",
+    render: (r) =>
+      r.bcTag ? (
+        <span className="font-medium tabular-nums text-foreground">{r.bcTag}</span>
+      ) : (
+        <span className="text-muted-foreground">—</span>
+      ),
+    cellClassName: "whitespace-nowrap",
+  },
   {
     header: "Type",
     accessor: (r) => displayInventoryType(r.itemType),
