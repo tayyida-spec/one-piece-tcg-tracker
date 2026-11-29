@@ -14,6 +14,9 @@ const OP17 = { displayId: "TXN003", batchLabel: "OP17 Aug 2026", series: "OP17" 
 /** Next free codes at time of writing (max BC=10, max TXN=3). */
 const SLAB_BUY_ID = "BC011";
 const BUYEE_SELL_ID = "BC012";
+/** OP17 Luffy SP filed under BC (user request) — not TXN003 case-break. */
+const LUFFY_SP_SELL_ID = "BC013";
+const LUFFY_SP_AMOUNT = 880;
 const EB05_BUY_ID = "TXN004";
 const BUYEE_AMOUNT = 325;
 
@@ -73,13 +76,18 @@ const SELLS = [
   {
     key: "luffy-sp",
     buyer: null,
-    displayId: OP17.displayId,
-    batchLabel: OP17.batchLabel,
+    displayId: LUFFY_SP_SELL_ID,
+    batchLabel: null,
     series: OP17.series,
-    expectedTotal: 888,
+    expectedTotal: LUFFY_SP_AMOUNT,
     smartpacFee: null,
     notes: `${SEED_TAG} — OP17 Luffy SP`,
-    lines: [line("Luffy SP", "Luffy-SP", 888, 1, { rarity: "SP" })],
+    lines: [
+      line("Luffy SP", "Luffy-SP", LUFFY_SP_AMOUNT, 1, {
+        rarity: "SP",
+        series: OP17.series,
+      }),
+    ],
   },
   {
     key: "kwanghui",
@@ -457,8 +465,10 @@ async function main() {
   console.log(
     `Buyee revenue +S$${BUYEE_AMOUNT.toFixed(2)} (${BUYEE_SELL_ID}) | Buys S$${buyGrand.toFixed(2)} | Card sells S$${sellGrand.toFixed(2)}`
   );
-  console.log("Expected card sells: S$1014.00 (888+65+38+5+18)");
-  console.log(`Card sell difference: S$${(sellGrand - 1014).toFixed(2)}`);
+  console.log(
+    `Expected card sells: S$1006.00 (${LUFFY_SP_AMOUNT}+65+38+5+18; Luffy SP under ${LUFFY_SP_SELL_ID})`,
+  );
+  console.log(`Card sell difference: S$${(sellGrand - 1006).toFixed(2)}`);
 }
 
 main()
