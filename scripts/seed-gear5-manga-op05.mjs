@@ -1,8 +1,8 @@
 /**
- * Add OP05-119 Gear 5 SEC-SP (Comic Parallel / Manga) to inventory at S$9000 market.
+ * Add OP05-119 Gear 5 SEC-SP (Comic Parallel / Manga) to inventory at S$8500 market.
  * Distinct from BC011 Gear 5 AA PSA9 slab (purchase S$128) and raw Gear 5 AA (SEC-star/AA).
  * Idempotent: upserts by identity key.
- * Usage: node scripts/seed-gear5-manga-op05.mjs
+ * Usage: node --env-file=.env scripts/seed-gear5-manga-op05.mjs
  */
 import { PrismaClient } from "@prisma/client";
 
@@ -20,8 +20,8 @@ const CARD = {
   variant: "Manga",
   language: "JP",
   quantity: 1,
-  currentMarketPrice: 9000,
-  notes: `${SEED_TAG} — OP05-119 SEC-SP Comic Parallel; marked market S$9000`,
+  currentMarketPrice: 8500,
+  notes: `${SEED_TAG} — OP05-119 SEC-SP Comic Parallel; marked market S$8500`,
 };
 
 async function main() {
@@ -45,6 +45,8 @@ async function main() {
   };
 
   const existing = await prisma.inventoryItem.findUnique({ where: whereUnique });
+  const priceBefore =
+    existing?.currentMarketPrice != null ? Number(existing.currentMarketPrice) : null;
   const marketChanged =
     existing == null ||
     existing.currentMarketPrice == null ||
@@ -82,6 +84,9 @@ async function main() {
     orderBy: [{ rarity: "asc" }, { variant: "asc" }],
   });
 
+  const priceAfter =
+    item.currentMarketPrice != null ? Number(item.currentMarketPrice) : null;
+
   console.log(
     JSON.stringify(
       {
@@ -92,9 +97,12 @@ async function main() {
         series: item.series,
         rarity: item.rarity,
         variant: item.variant,
+        status: item.status,
         quantity: Number(item.quantity),
         purchasePrice: item.purchasePrice != null ? Number(item.purchasePrice) : null,
-        currentMarketPrice: item.currentMarketPrice != null ? Number(item.currentMarketPrice) : null,
+        currentMarketPrice: priceAfter,
+        marketPriceBefore: priceBefore,
+        marketPriceAfter: priceAfter,
         notes: item.notes,
         op05_119_siblings: siblings.map((s) => ({
           id: s.id,
