@@ -15,8 +15,11 @@ export const DASHBOARD_SECTION_KEYS = DASHBOARD_SECTIONS.map((s) => s.key) as Da
 /** Always shown — summary cards are too easy to lose when hidden via layout prefs. */
 export const ALWAYS_VISIBLE_SECTIONS: ReadonlySet<DashboardSectionKey> = new Set(["kpis"]);
 
-/** Default section order (BC first). */
-export const DEFAULT_DASHBOARD_ORDER: DashboardSectionKey[] = [...DASHBOARD_SECTION_KEYS];
+/** Default section order — summary KPIs at the top. */
+export const DEFAULT_DASHBOARD_ORDER: DashboardSectionKey[] = [
+  "kpis",
+  ...DASHBOARD_SECTION_KEYS.filter((key) => key !== "kpis"),
+];
 
 const PL_SECTION_KEYS = new Set<DashboardSectionKey>(["bc", "snapshot", "txn", "monthly"]);
 
@@ -43,10 +46,14 @@ function isSectionKey(key: string): key is DashboardSectionKey {
   return (DASHBOARD_SECTION_KEYS as readonly string[]).includes(key);
 }
 
-/** Merge saved order with defaults — keeps new sections if we add more later. */
+/** Merge saved order with defaults — keeps new sections if we add more later. KPIs stay first. */
 export function normalizeSectionOrder(order: unknown): DashboardSectionKey[] {
   const result: DashboardSectionKey[] = [];
   const seen = new Set<string>();
+
+  // Always pin summary cards at the top.
+  result.push("kpis");
+  seen.add("kpis");
 
   if (Array.isArray(order)) {
     for (const key of order) {

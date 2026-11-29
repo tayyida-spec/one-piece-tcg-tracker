@@ -38,9 +38,6 @@ export type DashboardShellProps = {
 
 export function DashboardShell({
   initialLayout,
-  transactionCount,
-  inventoryCount,
-  inStockCount,
   plData,
   plLines,
   inventorySnapshot,
@@ -95,20 +92,24 @@ export function DashboardShell({
         return (
           <div key="kpis" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <StatCard
+              label="Total sales so far"
+              value={formatMoney(plData.totalSellRevenue)}
+              hint="All-time sell revenue (TXN + BC, incl. Buyee)"
+            />
+            <StatCard
+              label="BC current worth"
+              value={formatMoney(plData.bcRemainingMarketValue)}
+              hint="Market price of unsold BC cards (from Inventory)"
+            />
+            <StatCard
+              label="Remaining capital"
+              value={formatMoney(plData.remainingCapital)}
+              hint="Pumped in − expenses − buys + sales"
+            />
+            <StatCard
               label="Net cashflow"
               value={formatMoney(plData.netCashFlow)}
               hint="Sales − buys − expenses"
-            />
-            <StatCard
-              label="In stock"
-              value={String(inStockCount)}
-              hint={`${inventoryCount} inventory rows`}
-            />
-            <StatCard label="Transactions" value={String(transactionCount)} />
-            <StatCard
-              label="Business expenses"
-              value={formatMoney(plData.businessExpensesTotal)}
-              hint={`${expenseSummary.count} record(s)`}
             />
           </div>
         );
