@@ -25,10 +25,7 @@ function isPublicPath(pathname: string): boolean {
 
 function isPublicApi(pathname: string): boolean {
   return (
-    pathname.startsWith("/api/auth/") ||
-    pathname.startsWith("/api/setup-check") ||
-    // Temporary token-gated seed endpoint (Bearer BATCH_SEED_TOKEN). Remove with the route.
-    pathname.startsWith("/api/admin/seed-dec5-rui-zane-daryl")
+    pathname.startsWith("/api/auth/") || pathname.startsWith("/api/setup-check")
   );
 }
 
